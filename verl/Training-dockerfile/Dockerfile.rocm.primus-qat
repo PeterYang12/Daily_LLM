@@ -75,10 +75,13 @@ ENV CARGO_HOME=/root/.cargo \
     RUSTUP_HOME=/root/.rustup \
     PATH=/root/.cargo/bin:${PATH}
 
+COPY patches/vllm-moe-padding-direct-reload.patch /tmp/vllm-moe-padding-direct-reload.patch
+
 ARG VLLM_REPO=https://github.com/vllm-project/vllm.git
 ARG VLLM_TAG=v0.34.1rc0
 RUN git clone --depth 1 --branch ${VLLM_TAG} ${VLLM_REPO} /workspace/vllm \
     && cd /workspace/vllm \
+    && git apply /tmp/vllm-moe-padding-direct-reload.patch \
     && TOOLCHAIN="$(grep '^channel' rust-toolchain.toml | sed 's/.*= *"\(.*\)"/\1/')" \
     && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none \
     && rustup toolchain install "${TOOLCHAIN}" --profile minimal \
@@ -235,6 +238,7 @@ RUN SDK="$(python3 -c 'import site; print(site.getsitepackages()[0])')" \
     && test "$(readlink -f "${DEVEL_LIB}/libamdhip64.so.7")" = "$(readlink -f "${CORE_LIB}/libamdhip64.so.7")" \
     && ROCPROFILER_REGISTER_LIBRARY="${CORE_LIB}/librocprofiler-sdk.so.1" python3 -c "import vllm"
 
+# Apply the direct-reload fix from verl PR #8964 (vLLM PR #71171).
 # Local modifications to the libraries installed above are kept as files in patches/ (next to this file) and are NOT
 # applied in this image, so the image is the stock stack and every change is visible as a separate file:
 #   vllm-rocm-mxfp8-block32-scales-switch.patch  vLLM: VLLM_ROCM_MXFP8_BLOCK32_SCALES switch (MXFP8 refit)
