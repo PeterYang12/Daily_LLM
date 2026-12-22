@@ -7,7 +7,7 @@ verl training image for AMD Instinct MI350 / MI355 (gfx950): Megatron / FSDP tra
 | Component | Version | Source |
 |---|---|---|
 | Base | `rocm/primus:v26.9` (ROCm 10.2, torch 2.16.0a0) | Docker Hub |
-| vLLM | `v0.34.1rc0`, built from source, no patches | `VLLM_TAG` |
+| vLLM | `v0.34.1rc0`, with [#71171](https://github.com/vllm-project/vllm/pull/71171) applied | `VLLM_TAG` |
 | verl | upstream `main`, installed editable in `/workspace/verl`, no patches | `VERL_REPO`, `VERL_REF` |
 | transformers | 5.18.0 | `TRANSFORMERS_VERSION` |
 | Megatron-Core / Megatron-Bridge | `core_v0.19.2` / `v0.6.2` | |

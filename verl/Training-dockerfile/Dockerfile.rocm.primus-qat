@@ -67,9 +67,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 #    rust-toolchain.toml) is needed at build time. tools/use_existing_torch.py drops vLLM's own torch pins
 #    so the build links against the base image's torch.
 #    v0.34.1rc0 rather than v0.34.0: v0.34.0 lacks vllm-project/vllm#61872 ([Bugfix][ROCm] Restore MoE weight
-#    padding), which verl's docker/rocm/Dockerfile.rocm applies as a patch. v0.34.1rc0 has it, so vLLM is used
-#    unpatched. It is a pre-release cut from main (about 1200 commits after v0.34.0); move to the next release
-#    once it is out.
+#    padding), which verl's docker/rocm/Dockerfile.rocm applies as a patch. v0.34.1rc0 includes #61872.
+#    We backport #71171 to preserve MoE padding during direct weight reloads.
 # ---------------------------------------------------------------------------------------------------------
 ENV CARGO_HOME=/root/.cargo \
     RUSTUP_HOME=/root/.rustup \
@@ -77,8 +76,11 @@ ENV CARGO_HOME=/root/.cargo \
 
 ARG VLLM_REPO=https://github.com/vllm-project/vllm.git
 ARG VLLM_TAG=v0.34.1rc0
+ARG VLLM_PR_71171=dca8619564d63edb6de41a180f8a9a2fcfc83733
 RUN git clone --depth 1 --branch ${VLLM_TAG} ${VLLM_REPO} /workspace/vllm \
     && cd /workspace/vllm \
+    && git fetch origin "${VLLM_PR_71171}" \
+    && git cherry-pick --no-commit "${VLLM_PR_71171}" \
     && TOOLCHAIN="$(grep '^channel' rust-toolchain.toml | sed 's/.*= *"\(.*\)"/\1/')" \
     && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none \
     && rustup toolchain install "${TOOLCHAIN}" --profile minimal \
@@ -248,6 +250,10 @@ RUN mkdir -p /workspace/.manifest \
     && git -C /workspace/vllm rev-parse HEAD > /workspace/.manifest/vllm-commit.txt \
     && cp ${PIP_CONSTRAINT_FILE} /workspace/.manifest/ \
     && rm -rf /root/.cache /root/.cargo/registry
+
+# Reset the Primus CU_NUM=304 override so AITER detects the GPU's CU count.
+ENV CU_NUM=0 \
+    ROCPROFILER_QUEUE_INTERPOSITION=0
 
 WORKDIR /workspace/verl
 CMD ["/usr/bin/bash"]
